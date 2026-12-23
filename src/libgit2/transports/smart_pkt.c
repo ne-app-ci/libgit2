@@ -244,12 +244,13 @@ static int set_data(
 	}
 
 	if (format_str) {
-		if ((eos = memchr(format_str, ' ', len - (format_str - line))) == NULL)
-			eos = memchr(format_str, '\0', len - (format_str - line));
+		format_len = len - (format_str - line);
 
-		GIT_ASSERT(eos);
-
-		format_len = eos - format_str;
+		if ((eos = memchr(format_str, ' ', format_len)) != NULL ||
+		    (eos = memchr(format_str, '\0', format_len)) != NULL)
+			format_len = eos - format_str;
+		else if (format_len && format_str[format_len - 1] == '\n')
+			format_len--;
 
 		if ((remote_oid_type = git_oid_type_fromstrn(format_str, format_len)) == 0) {
 			git_error_set(GIT_ERROR_INVALID, "unknown remote object format '%.*s'", (int)format_len, format_str);
@@ -284,13 +285,13 @@ static int ref_pkt(
 	git_pkt_ref *pkt;
 	size_t alloclen, oid_hexsize;
 
-	pkt = git__calloc(1, sizeof(git_pkt_ref));
-	GIT_ERROR_CHECK_ALLOC(pkt);
-	pkt->type = GIT_PKT_REF;
-
 	/* Determine OID type from capabilities */
 	if (!data->seen_capabilities && set_data(data, line, len) < 0)
 		return -1;
+
+	pkt = git__calloc(1, sizeof(git_pkt_ref));
+	GIT_ERROR_CHECK_ALLOC(pkt);
+	pkt->type = GIT_PKT_REF;
 
 	GIT_ASSERT(data->oid_type);
 	oid_hexsize = git_oid_hexsize(data->oid_type);
@@ -652,9 +653,9 @@ int git_pkt_parse_line(
 		error = ng_pkt(pkt, line, len);
 	else if (!git__prefixncmp(line, len, "unpack"))
 		error = unpack_pkt(pkt, line, len);
-	else if (!git__prefixcmp(line, "shallow"))
+	else if (!git__prefixncmp(line, len, "shallow"))
 		error = shallow_pkt(pkt, line, len, data);
-	else if (!git__prefixcmp(line, "unshallow"))
+	else if (!git__prefixncmp(line, len, "unshallow"))
 		error = unshallow_pkt(pkt, line, len, data);
 	else
 		error = ref_pkt(pkt, line, len, data);

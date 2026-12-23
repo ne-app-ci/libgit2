@@ -3219,6 +3219,7 @@ static int merge_check_workdir(size_t *conflicts, git_repository *repo, git_inde
 	opts.pathspec.count = merged_paths->length;
 	opts.pathspec.strings = (char **)merged_paths->contents;
 	opts.ignore_submodules = GIT_SUBMODULE_IGNORE_ALL;
+	opts.update_index = GIT_INDEX_UPDATE_NONE;
 
 	if ((error = git_diff_index_to_workdir(&wd_diff_list, repo, NULL, &opts)) < 0)
 		goto done;
@@ -3523,8 +3524,8 @@ int git_merge(
 		&checkout_strategy)) < 0)
 		goto done;
 
-	if ((error = git_repository_index(&repo_index, repo) < 0) ||
-	    (error = git_index_read(repo_index, 0) < 0))
+	if ((error = git_repository_index(&repo_index, repo)) < 0 ||
+	    (error = git_index_read(repo_index, 0)) < 0)
 		goto done;
 
 	/* Write the merge setup files to the repository. */
@@ -3553,13 +3554,13 @@ int git_merge(
 	if ((error = merge_normalize_checkout_opts(&checkout_opts, repo,
 			given_checkout_opts, checkout_strategy,
 			base, our_head, their_heads, their_heads_len)) < 0 ||
-		(error = git_checkout_index(repo, index, &checkout_opts)) < 0)
+		(error = git_checkout_index(repo, index, &checkout_opts)) != 0)
 		goto done;
 
 	error = git_indexwriter_commit(&indexwriter);
 
 done:
-	if (error < 0)
+	if (error != 0)
 		merge_state_cleanup(repo);
 
 	git_indexwriter_cleanup(&indexwriter);

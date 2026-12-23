@@ -15,6 +15,8 @@
 #include "oidarray.h"
 #include "hashmap_oid.h"
 
+extern size_t git_indexer__max_object_size;
+
 /* Option to bypass checking existence of '.keep' files */
 bool git_disable_pack_keep_file_checks = false;
 
@@ -896,6 +898,11 @@ static int packfile_unpack_compressed(
 	char *data = NULL;
 	int error;
 
+	if (size > git_indexer__max_object_size) {
+		git_error_set(GIT_ERROR_INVALID, "failed to inflate pack object: overly large object");
+		return -1;
+	}
+
 	GIT_ERROR_CHECK_ALLOC_ADD(&buffer_len, size, 1);
 	data = git__calloc(1, buffer_len);
 	GIT_ERROR_CHECK_ALLOC(data);
@@ -1344,7 +1351,7 @@ int git_pack_foreach_entry(
 
 			git_vector_sort(&offsets);
 			git_vector_foreach(&offsets, i, current)
-				git_vector_insert(&oids, (void*)&index[5 * (current - off)]);
+				git_vector_insert(&oids, (void*)&index[(p->oid_size / 4) * (current - off)]);
 		} else {
 			for (i = 0; i < p->num_objects; i++)
 				git_vector_insert(&offsets, (void*)&index[(p->oid_size + 4) * i]);

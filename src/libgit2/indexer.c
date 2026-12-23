@@ -62,7 +62,7 @@ struct git_indexer {
 	unsigned char checksum[GIT_HASH_MAX_SIZE];
 	char name[(GIT_HASH_MAX_SIZE * 2) + 1];
 	git_indexer_progress_cb progress_cb;
-	void *progress_payload;
+	void *payload;
 	char objbuf[8*1024];
 
 	/* OIDs referenced from pack objects. Used for verification. */
@@ -178,7 +178,13 @@ static int indexer_new(
 	idx->oid_type = oid_type ? oid_type : GIT_OID_DEFAULT;
 	idx->odb = odb;
 	idx->progress_cb = opts.progress_cb;
-	idx->progress_payload = opts.progress_cb_payload;
+
+	idx->payload =
+#ifndef GIT_DEPRECATE_HARD
+		opts.progress_cb_payload ? opts.progress_cb_payload :
+#endif
+		opts.payload;
+
 	idx->mode = mode ? mode : GIT_PACK_FILE_MODE;
 	git_str_init(&idx->entry_data, 0);
 
@@ -625,7 +631,7 @@ static int do_progress_callback(git_indexer *idx, git_indexer_progress *stats)
 {
 	if (idx->progress_cb)
 		return git_error_set_after_callback_function(
-			idx->progress_cb(stats, idx->progress_payload),
+			idx->progress_cb(stats, idx->payload),
 			"indexer progress");
 	return 0;
 }
@@ -800,6 +806,12 @@ static int read_stream_object(git_indexer *idx, git_indexer_progress *stats)
 			return error;
 
 		git_mwindow_close(&w);
+
+		if (entry_size > git_indexer__max_object_size) {
+			git_error_set(GIT_ERROR_INDEXER, "object too large");
+			return -1;
+		}
+
 		idx->entry_start = entry_start;
 		git_hash_init(&idx->hash_ctx);
 		git_str_clear(&idx->entry_data);

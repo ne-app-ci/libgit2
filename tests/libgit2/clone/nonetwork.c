@@ -64,6 +64,13 @@ void test_clone_nonetwork__bad_urls(void)
 				"./foo", &g_options));
 }
 
+void test_clone_nonetwork__rejects_unknown_url_scheme(void)
+{
+	cl_git_fail(git_clone(&g_repo, "foo://example.com", "./foo", &g_options));
+	cl_assert_equal_s("unsupported URL protocol", git_error_last()->message);
+	cl_assert(!git_fs_path_exists("./foo"));
+}
+
 void test_clone_nonetwork__do_not_clean_existing_directory(void)
 {
 	/* Clone should not remove the directory if it already exists, but
@@ -220,7 +227,7 @@ void test_clone_nonetwork__can_cancel_clone_in_checkout(void)
 
 	g_options.checkout_opts.notify_flags = GIT_CHECKOUT_NOTIFY_UPDATED;
 	g_options.checkout_opts.notify_cb = clone_cancel_checkout_cb;
-	g_options.checkout_opts.notify_payload = "readme.txt";
+	g_options.checkout_opts.payload = "readme.txt";
 
 	cl_git_fail_with(git_clone(
 		&g_repo, cl_git_fixture_url("testrepo.git"), "./foo", &g_options),

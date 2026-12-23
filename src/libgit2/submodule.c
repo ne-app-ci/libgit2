@@ -385,7 +385,7 @@ int git_submodule__lookup_with_cache(
 		fbp_data data = { NULL, NULL };
 
 		git_str_puts(&path, name);
-		while (path.ptr[path.size-1] == '/') {
+		while (path.size > 0 && path.ptr[path.size-1] == '/') {
 			path.ptr[--path.size] = '\0';
 		}
 		data.path = path.ptr;
@@ -878,6 +878,12 @@ int git_submodule_add_setup(
 	GIT_ASSERT_ARG(url);
 	GIT_ASSERT_ARG(path);
 
+	if (!git_repository_workdir(repo)) {
+		git_error_set(GIT_ERROR_SUBMODULE,
+			"cannot add a submodule to a repository without a working directory");
+		return GIT_EBAREREPO;
+	}
+
 	/* see if there is already an entry for this submodule */
 
 	if (git_submodule_lookup(NULL, repo, path) < 0)
@@ -1029,9 +1035,8 @@ int git_submodule_clone(git_repository **out, git_submodule *submodule, const gi
 	memcpy(&opts.checkout_opts, &sub_opts.checkout_opts, sizeof(sub_opts.checkout_opts));
 	memcpy(&opts.fetch_opts, &sub_opts.fetch_opts, sizeof(sub_opts.fetch_opts));
 	opts.repository_cb = clone_return_repo;
-	opts.repository_cb_payload = submodule;
 	opts.remote_cb = clone_return_origin;
-	opts.remote_cb_payload = submodule;
+	opts.payload = submodule;
 
 	error = git_repository_workdir_path(&rel_path, git_submodule_owner(submodule), git_submodule_path(submodule));
 	if (error < 0)
@@ -1478,7 +1483,7 @@ int git_submodule_update(git_submodule *sm, int init, git_submodule_update_optio
 		/** submodule is initialized - now clone it **/
 		/* override repo creation */
 		clone_options.repository_cb = git_submodule_update_repo_init_cb;
-		clone_options.repository_cb_payload = sm;
+		clone_options.payload = sm;
 
 		/*
 		 * Do not perform checkout as part of clone, instead we
@@ -2460,6 +2465,9 @@ static void submodule_get_wd_status(
 
 	if (ign == GIT_SUBMODULE_IGNORE_NONE)
 		opt.flags |= GIT_DIFF_INCLUDE_UNTRACKED;
+
+	/* querying submodule status should not write the submodule's index */
+	opt.update_index = GIT_INDEX_UPDATE_NONE;
 
 	(void)git_repository_index__weakptr(&index, sm_repo);
 

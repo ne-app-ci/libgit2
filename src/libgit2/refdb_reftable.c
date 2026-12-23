@@ -514,7 +514,7 @@ static int refdb_reftable_init(git_refdb_backend *_backend,
 			data.error = 0;
 
 			if ((error = reftable_stack_add(stack->stack, refdb_reftable_write_head_table,
-							&data, &backend->write_opts, REFTABLE_STACK_NEW_ADDITION_RELOAD)) < 0) {
+							&data, &backend->write_opts)) < 0) {
 				if (data.error)
 					error = data.error;
 				else
@@ -1004,7 +1004,7 @@ static int refdb_reftable_write(git_refdb_backend *_backend,
 		goto out;
 
 	if ((error = reftable_stack_add(data.stack->stack, refdb_reftable_write_table, &data,
-					&backend->write_opts, REFTABLE_STACK_NEW_ADDITION_RELOAD)) < 0) {
+					&backend->write_opts)) < 0) {
 		if (data.error)
 			error = data.error;
 		else
@@ -1159,7 +1159,7 @@ static int refdb_reftable_delete(git_refdb_backend *_backend,
 		goto out;
 
 	if ((error = reftable_stack_add(data.stack->stack, refdb_reftable_write_delete_table, &data,
-					&backend->write_opts, REFTABLE_STACK_NEW_ADDITION_RELOAD)) < 0) {
+					&backend->write_opts)) < 0) {
 		if (data.error)
 			error = data.error;
 		else
@@ -1349,7 +1349,7 @@ static int refdb_reftable_rename(git_reference **out,
 		goto out;
 
 	if ((error = reftable_stack_add(data.stack->stack, refdb_reftable_write_rename_table, &data,
-					&backend->write_opts, REFTABLE_STACK_NEW_ADDITION_RELOAD)) < 0) {
+					&backend->write_opts)) < 0) {
 		if (data.error)
 			error = data.error;
 		else
@@ -1448,7 +1448,7 @@ static int refdb_reftable_ensure_log(git_refdb_backend *_backend,
 		goto out;
 
 	if ((error = reftable_stack_add(data.stack->stack, refdb_reftable_write_log_existence_table, &data,
-					&backend->write_opts, REFTABLE_STACK_NEW_ADDITION_RELOAD)) < 0) {
+					&backend->write_opts)) < 0) {
 		if (data.error)
 			error = data.error;
 		else
@@ -1516,10 +1516,14 @@ static int refdb_reftable_reflog_read(git_reflog **out,
 		GIT_ERROR_CHECK_ALLOC(entry);
 		entry->committer = signature;
 
-		/* Compatibility hacks with the file-based reflog implementation. */
-		if (record.value.update.message && record.value.update.message[0] == '\0') {
-			git__free(record.value.update.message);
-		} else if (record.value.update.message) {
+		/*
+		 * Compatibility hacks with the file-based reflog
+		 * implementation. The message buffer belongs to the record,
+		 * which the iterator reuses and then releases, so we must not
+		 * free it here. An empty message trims down to nothing and
+		 * thus leaves `entry->msg` unset, as before.
+		 */
+		if (record.value.update.message) {
 			size_t len = strlen(record.value.update.message);
 			while (len) {
 				if (!git__isspace(record.value.update.message[len - 1]))
@@ -1651,7 +1655,7 @@ static int refdb_reftable_reflog_write(git_refdb_backend *_backend, git_reflog *
 		goto out;
 
 	if ((error = reftable_stack_add(data.stack->stack, refdb_reftable_write_reflog_table, &data,
-					&backend->write_opts, REFTABLE_STACK_NEW_ADDITION_RELOAD)) < 0) {
+					&backend->write_opts)) < 0) {
 		if (data.error)
 			error = data.error;
 		else
@@ -1718,7 +1722,7 @@ static int refdb_reftable_reflog_rename(git_refdb_backend *_backend, const char 
 		goto out;
 
 	if ((error = reftable_stack_add(data.stack->stack, refdb_reftable_reflog_write_rename_table, &data,
-					&backend->write_opts, REFTABLE_STACK_NEW_ADDITION_RELOAD)) < 0) {
+					&backend->write_opts)) < 0) {
 		if (data.error)
 			error = data.error;
 		else
@@ -1774,7 +1778,7 @@ static int refdb_reftable_reflog_delete(git_refdb_backend *_backend, const char 
 		goto out;
 
 	if ((error = reftable_stack_add(data.stack->stack, refdb_reftable_reflog_write_delete_table, &data,
-					&backend->write_opts, REFTABLE_STACK_NEW_ADDITION_RELOAD)) < 0) {
+					&backend->write_opts)) < 0) {
 		if (data.error)
 			error = data.error;
 		else
