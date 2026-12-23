@@ -22,6 +22,9 @@
 #include <stdio.h>
 #include <ctype.h>
 
+/// AMLALE: Samba over LibGit2:
+/// Git extensions in over to reliably run git operations over NetBIOS/SMB nodes.
+
 #define ensure_error_set(code) do { \
 		const git_error *e = git_error_last(); \
 		if (!e || !e->message) \
